@@ -5,6 +5,8 @@
 # saved in raw dB, nothing clipped, scaled or resized, so the dB range, floor and input size can be
 # chosen later (e.g. in a colab notebook) without cropping again
 # masked pixels (make_masks.py), missing pings and anything outside the data are NaN
+# the surface mask is cut flat across each window at its shallowest point, because make_masks.py raises
+# dfo's line around a labelled school and that notch would show the cnn where the label is
 #
 # to call: python pipeline.py crops   (or python scripts/make_crops.py)
 #
@@ -76,8 +78,17 @@ def crop_week(week, regions, polygons):
             values = sv.sel(channel=ch).isel(range_sample=idx[ok]).values.T     # rows x pings
             if bad is not None:
                 m = bad.sel(channel=ch).isel(range_sample=idx[ok]).values.T
-                values = np.where(m == 0, values, np.nan)                      # NaN mask value (missing ping) is dropped too
+                codes = np.nan_to_num(m).astype(np.uint8)
+                surface = np.zeros((n_rows, n_pings), dtype=bool)
+                surface[ok] = (codes & 4) > 0                                 # above dfo's surface line
+                # every code except 4 (surface), a NaN mask value (missing ping) is dropped too
+                values = np.where(~np.isnan(m) & ((codes & 251) == 0), values, np.nan)
+                # one flat surface cut for the whole window, at the shallowest line in it, so no notch
+                lowest = n_rows - surface[::-1].argmax(axis=0)
+                cut = int(lowest[surface.any(axis=0)].min()) if surface.any() else 0
             crop[c, ok, :] = values
+            if bad is not None:
+                crop[c, :cut, :] = np.nan
 
         # region polygon on the window grid (67 kHz depths), pixel centres inside the polygon are 1
         # depth of row 0 counted from the centre row, so it is right even when row 0 is above the data
@@ -136,7 +147,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     index = pd.DataFrame(all_rows)
     np.savez_compressed(out / "crops.npz", crops=np.stack(all_crops), region_mask=np.stack(all_masks),
-                        keys=index["key"].to_numpy())
+                        keys=index["key"].to_numpy(dtype=str))   # plain strings so np.load needs no pickle
     index.to_csv(out / "crops_index.csv", index=False)
 
     window = setting("crop_window")
