@@ -18,6 +18,7 @@
 #   crops_index.csv  one row per crop: key, label, week, window start time, depth of row 0, ...
 
 import argparse
+import sys
 
 import numpy as np
 import pandas as pd
@@ -52,10 +53,12 @@ def crop_week(week, regions, polygons):
     n_pings, n_rows = setting("crop_window")["pings"], setting("crop_window")["samples"]
     sv_file = path("sv_output") / f"week{week}_Sv.zarr"
     mask_file = path("sv_output") / f"week{week}_mask.zarr"
+    # stop when the mask is missing, so crops are never written unmasked without anyone noticing
+    if not mask_file.exists():
+        sys.exit(f"Error: week {week} has no mask store ({mask_file}). Run python pipeline.py clean --weeks {week} "
+                 f"first. No crops were written.")
     ds = xr.open_zarr(sv_file)
-    mask = xr.open_zarr(mask_file)["mask"] if mask_file.exists() else None
-    if mask is None:
-        print(f"Week {week}: no mask file, crops are not masked")
+    mask = xr.open_zarr(mask_file)["mask"]
 
     # nearest ping within half a ping interval, so a missing ping becomes a NaN column
     tolerance = np.timedelta64(PING_SECONDS // 2, "s")
@@ -134,9 +137,10 @@ def main():
     all_crops, all_masks, all_rows = [], [], []
     for week in weeks:
         week_regions = regions[regions["week"] == week]
+        # stop when a week's sv is missing, so crops.npz never ends up with fewer regions than the manifest
         if not (path("sv_output") / f"week{week}_Sv.zarr").exists():
-            print(f"Week {week}: no Sv file, skipped {len(week_regions)} regions (run python pipeline.py sv)")
-            continue
+            sys.exit(f"Error: week {week} has no Sv store, so its {len(week_regions)} regions cannot be cropped. "
+                     f"Run python pipeline.py sv --weeks {week} first. No crops were written.")
         crops, masks, rows = crop_week(week, week_regions, polygons)
         all_crops += crops
         all_masks += masks

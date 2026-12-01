@@ -193,7 +193,9 @@ def raise_line_over_regions(surface, ping_s, week_labelled):
         i0 = np.searchsorted(ping_s, epoch_seconds([r.start_time])[0], side="left")
         i1 = np.searchsorted(ping_s, epoch_seconds([r.end_time])[0], side="right")
         before = surface[i0:i1].copy()
-        surface[i0:i1] = np.fmin(surface[i0:i1], r.depth_top)
+        # np.minimum keeps a missing dfo line as nan (np.fmin would put a false line at the region top there),
+        # so those pings stay coded as daytime with no surface line (16) and are not surface masked from a guess
+        surface[i0:i1] = np.minimum(surface[i0:i1], r.depth_top)
         raised[r.key] = round(float(np.nanmax(before - surface[i0:i1], initial=0)), 2)
     return raised
 

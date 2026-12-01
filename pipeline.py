@@ -7,6 +7,7 @@ Paths come from config.yaml. See README "How to run".
     python pipeline.py count                  # count DFO regions per species
     python pipeline.py regions                # region CSVs for every split in config.yaml
     python pipeline.py regions --split week_species_602020   # only one split
+    python pipeline.py regions --resplit      # search new splits (the saved ones in data/splits are reused otherwise)
     python pipeline.py sv --weeks 1 5         # Sv for some weeks (with check plots)
     python pipeline.py sv --all --no-plots    # Sv for every week
     python pipeline.py clean --all            # cleaning step 1: bad-data masks for every week
@@ -85,6 +86,9 @@ def regions(args):
             extra += ["--folds", spec["folds"]]
         else:
             extra += ["--split-frac", spec["frac"]]
+        # splits are frozen (data/splits/<name>.csv), a new one is only searched with the resplit flag
+        if args.resplit:
+            extra.append("--resplit")
         run_script("parse_cropped_regions.py", path("regions_evr"),
                    "--windows", path("evr_windows"),
                    "--out", path("processed") / name, *extra)
@@ -133,6 +137,8 @@ def main():
 
     p = steps.add_parser("regions", help="make region CSVs and train/val/test splits")
     p.add_argument("--split", help="only this split, e.g. week_species_701515 (default: all in config.yaml)")
+    p.add_argument("--resplit", action="store_true",
+                   help="search new splits and replace the frozen tables in data/splits (moves regions between sets)")
 
     p = steps.add_parser("sv", help="make weekly Sv files")
     which = p.add_mutually_exclusive_group(required=True)

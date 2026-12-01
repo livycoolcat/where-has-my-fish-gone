@@ -48,7 +48,7 @@ Run everything from the repo folder with `pipeline.py`. Paths come from `config.
 | Check | `python pipeline.py check` | Shows each path and whether it exists |
 | 0 | `python pipeline.py sort` | Sorts raw `.01A` files into `Weeks/week1 ... week54` (Sat-Fri). Add `--dry-run` to preview, `--copy` to copy instead of move. Once you run this `.01A` files will be moved out of DATA |
 | Labels | `python pipeline.py count` | Counts DFO regions per species and week |
-| Labels | `python pipeline.py regions` | Region CSVs (times, depths, labels) and train/val/test splits, for every split in `config.yaml`. Add `--split week_species_602020` for just one |
+| Labels | `python pipeline.py regions` | Region CSVs (times, depths, labels) and train/val/test splits, for every split in `config.yaml`, using the frozen tables in `data/splits/`. Add `--split week_species_602020` for just one |
 | 1 | `python pipeline.py sv --weeks 1 5` | Weekly Sv with calibration and depth, plus check plots, for the weeks you list |
 | 1 | `python pipeline.py sv --all --no-plots` | Sv for every week. Add `--redo` to remake weeks already saved |
 | 2 | `python pipeline.py clean --all` | Cleaning step 1: a bad-data mask per week (`data/processed/Sv/weekN_mask.zarr`, same grid as the Sv) from DFO's bad-data regions (.EVR type 0) and the end of deployment (`bad_data_after` in `config.yaml`). Lists what was masked in `data/processed/bad_data/`. Use as `Sv.where(mask == 0)` |
@@ -65,9 +65,11 @@ Run everything from the repo folder with `pipeline.py`. Paths come from `config.
 | `random_species_701515`, `random_species_602020` | none (each region alone) | species | train / val / test, baseline that ignores time |
 | `kfold5_week_season`, `kfold5_day_season` | week or day | species in each season | `fold` column 0 to 4 for blocked cross validation, `split` is empty |
 
-Regions listed under `exclude_regions` in `config.yaml` (with the reason) are left out of every split before the splits are made. At the moment that is `Week44_r14`, an 18 hour "Herring" box over a night in December that holds no school. To leave out another region, add its key (as in `regions_manifest.csv`) and rerun `python pipeline.py regions`.
+**The splits are frozen.** Which week, day or region goes to which set (or fold) is saved for every split in `data/splits/<split name>.csv`, and `python pipeline.py regions` reuses those tables instead of searching again. So the train, validation and test regions stay the same from run to run and scores stay comparable. Before anything is written, the step also checks that no region already in a `regions_manifest.csv` changes set or fold, and stops if one would. A new split is only searched when a split has no table yet, or with `python pipeline.py regions --resplit` (add `--split <name>` for one split). Only use `--resplit` on purpose: it moves regions between train, validation and test, so earlier scores no longer compare and the test set is no longer untouched.
 
-Splits balanced on species only keep the best of 5000 random tries (seed 42). Season balanced splits and the k folds use a search that moves and swaps blocks between sets until each set holds its share of every species, overall and in each season. Each split folder has `split_counts.csv` with regions per set (or fold), species and season. The shared default is `split: week_species_701515` in `config.yaml`. To use another one on your computer only, put `split: day_season_701515` (for example) in your `config.local.yaml`, or add `--split day_season_701515` to a single command.
+Regions listed under `exclude_regions` in `config.yaml` (with the reason) are left out of every split after the sets are assigned, so leaving a region out removes only that region and moves nothing else. At the moment that is `Week44_r14`, an 18 hour "Herring" box over a night in December that holds no school. To leave out another region, add its key (as in `regions_manifest.csv`) and rerun `python pipeline.py regions`. If DFO add regions in a week or day that has no row in the table yet, the step stops and asks for a row to be added by hand.
+
+When a split is searched (the first time, or with `--resplit`): splits balanced on species only keep the best of 5000 random tries (seed 42). Season balanced splits and the k folds use a search that moves and swaps blocks between sets until each set holds its share of every species, overall and in each season. Each split folder has `split_counts.csv` with regions per set (or fold), species and season. The shared default is `split: week_species_701515` in `config.yaml`. To use another one on your computer only, put `split: day_season_701515` (for example) in your `config.local.yaml`, or add `--split day_season_701515` to a single command.
 
 Outputs: region CSVs in `data/processed/<split>/`, Sv in `data/processed/Sv/weekN_Sv.zarr`, plots in `data/processed/Sv/plots/`.
 
@@ -83,6 +85,7 @@ scripts/             the code for each step (paths.py reads config.yaml)
 data/raw/            DFO data (not committed)
 data/calibration/    calibration table and sources
 data/region_labels/  region counts and EVR time windows
+data/splits/         frozen split tables: which week, day or region is in which set or fold
 data/processed/      region CSVs per split (Sv outputs not committed)
 notes/               background and research notes
 ```

@@ -5,6 +5,11 @@
 # To call: python parse_cropped_regions.py <path_to_regions_folder> --split-frac <fraction>
 # <fraction> is the decimal share assigned to BOTH the validation and test sets each (e.g., 0.10 creates an 80/10/10 split).
 
+# the split is frozen: the block (week, day or region) to set or fold table of each split is saved in the
+# frozen_splits folder of config.yaml (data/splits/<split name>.csv) and reused on every later run, so adding
+# or leaving out a region never moves the other regions between train, val, test or folds
+# a new split is only searched when there is no table yet, or with the resplit flag
+
 import argparse
 import sys
 import calendar
@@ -280,6 +285,32 @@ def create_folds(df, class_list, seed_val, n_folds, group="week", balance_season
     return df[group].map(fold_mapping).where(df["use_for_cnn"]).astype("Int64")
 
 
+def frozen_assignment(df, frozen_file, group, set_col):
+    # reuse the saved block to set (or fold) table, so the split stays the same on every run
+    # a block with regions to use but no row in the table is new since the split was frozen, stop and say so
+    table = pd.read_csv(frozen_file, dtype=str)
+    mapping = dict(zip(table[group], table[set_col]))
+    assigned = df[group].astype(str).map(mapping).where(df["use_for_cnn"])
+    new_blocks = sorted(df.loc[df["use_for_cnn"] & ~df["excluded"] & assigned.isna(), group].astype(str).unique())
+    if new_blocks:
+        sys.exit(f"Error: {frozen_file} has no {set_col} for {group} {new_blocks[:8]}. These blocks are new since "
+                 f"the split was frozen. Add a row for each to that table, or rerun with --resplit to search a "
+                 f"new split (that moves regions between train, val, test and folds).")
+    if set_col == "fold":
+        return pd.to_numeric(assigned).astype("Int64")
+    return assigned.fillna("")
+
+
+def moved_regions(old_manifest, kept_df, set_col):
+    # regions that are in the manifest already on disk and would now land in another set or fold
+    old = pd.read_csv(old_manifest, dtype=str, keep_default_na=False)
+    if set_col not in old.columns:
+        return pd.DataFrame()
+    new = kept_df[["key", set_col]].astype(str)
+    both = old[["key", set_col]].merge(new, on="key", suffixes=("_old", "_new"))
+    return both[both[f"{set_col}_old"] != both[f"{set_col}_new"]]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Parse weekly .EVR files into CNN-ready label files.")
     parser.add_argument("path", type=Path, nargs="?", default=Path(DEFAULT_REGIONS_DIR), help="Path to EVR folders")
@@ -296,6 +327,10 @@ if __name__ == "__main__":
                         help="also balance each species per season across train, val and test")
     parser.add_argument("--folds", type=int, default=0,
                         help="blocked k fold instead of train/val/test: writes a fold column 0 to folds-1")
+    parser.add_argument("--frozen", type=Path, default=path("frozen_splits"),
+                        help="folder with the frozen block to set tables, one <split name>.csv per split")
+    parser.add_argument("--resplit", action="store_true",
+                        help="search a new split and replace the frozen table (moves regions between sets)")
     
     args = parser.parse_args()
 
@@ -435,25 +470,60 @@ if __name__ == "__main__":
     final_df["label_id"] = final_df["label"].map(class_map).fillna(-1).astype(int)
     
     is_valid_window = final_df["in_window"] | args.keep_outside_window
+    # every analysis region with a wanted label takes part in the assignment
+    # regions listed in exclude_regions in config.yaml are dropped after it (further down), not before,
+    # so leaving a region out never changes where the other regions go
     final_df["use_for_cnn"] = (final_df["region_type"] == "analysis") & (final_df["label_id"] >= 0) & is_valid_window
-    # regions listed in exclude_regions in config.yaml are dropped here, before the splits are made,
-    # so they never count towards the balancing
     final_df["excluded"] = final_df["key"].isin(EXCLUDED_REGIONS)
-    final_df["use_for_cnn"] &= ~final_df["excluded"]
     # day groups use the instrument clock date of the region start, season is by month of the start
     # both are kept for every split so the counts by season can be checked for week splits too
     starts = pd.to_datetime(final_df["start_time"], format="ISO8601")
     final_df["day"] = starts.dt.strftime("%Y-%m-%d")
     final_df["season"] = starts.dt.month.map(SEASONS)
     group_col = {"week": "week", "day": "day", "region": "key"}[args.group]
-    if args.folds:
-        # k fold regions have no train/val/test, the training code picks one fold as test on each run
-        final_df["split"] = ""
-        final_df["fold"] = create_folds(final_df, args.classes, args.seed, args.folds,
-                                        group=group_col, balance_season=args.balance_season)
+    set_col = "fold" if args.folds else "split"
+
+    # frozen split: reuse the saved table when there is one, search only for a new split or with the resplit flag
+    frozen_file = args.frozen / f"{args.out.name}.csv"
+    use_frozen = frozen_file.exists() and not args.resplit
+    if use_frozen:
+        assigned = frozen_assignment(final_df, frozen_file, group_col, set_col)
+    elif args.folds:
+        assigned = create_folds(final_df, args.classes, args.seed, args.folds,
+                                group=group_col, balance_season=args.balance_season)
     else:
-        final_df["split"] = create_splits(final_df, args.classes, args.seed, args.split_frac,
-                                          group=group_col, balance_season=args.balance_season)
+        assigned = create_splits(final_df, args.classes, args.seed, args.split_frac,
+                                 group=group_col, balance_season=args.balance_season)
+    # k fold regions have no train/val/test, the training code picks one fold as validation on each run
+    final_df["split"] = "" if args.folds else assigned
+    if args.folds:
+        final_df["fold"] = assigned
+
+    # the excluded regions leave here, after the assignment
+    assigned_blocks = final_df.loc[final_df["use_for_cnn"], [group_col, set_col]].drop_duplicates().sort_values(group_col)
+    final_df["use_for_cnn"] &= ~final_df["excluded"]
+
+    dropped_counts = final_df[~final_df["use_for_cnn"] & ~final_df["excluded"]].groupby(["label", "region_type"]).size()
+    kept_df = final_df[final_df["use_for_cnn"]].drop(columns=["classification", "region_type", "in_window", "use_for_cnn", "excluded"]).reset_index(drop=True)
+
+    # no region that already has a set or fold in the manifest on disk may change it, checked before anything is written
+    old_manifest = args.out / "regions_manifest.csv"
+    if old_manifest.exists():
+        moved = moved_regions(old_manifest, kept_df, set_col)
+        if len(moved) and not args.resplit:
+            sys.exit(f"Error: {len(moved)} regions in {old_manifest} would change {set_col} "
+                     f"(for example {moved['key'].tolist()[:5]}). Nothing was written. Scores from before would no "
+                     f"longer be comparable. Rerun with --resplit only if a new split is really wanted.")
+        if len(moved):
+            print(f"--resplit: {len(moved)} regions changed {set_col} compared with {old_manifest}")
+    assert not kept_df["key"].duplicated().any(), "duplicate region keys in the manifest"
+
+    if not use_frozen:
+        args.frozen.mkdir(parents=True, exist_ok=True)
+        assigned_blocks.to_csv(frozen_file, index=False)
+        print(f"Saved the frozen split table: {frozen_file}")
+    else:
+        print(f"Split read from the frozen table: {frozen_file}")
 
     # Export outputs
     args.out.mkdir(parents=True, exist_ok=True)
@@ -461,14 +531,11 @@ if __name__ == "__main__":
     chk_df = pd.DataFrame(check_results)
     chk_df.to_csv(args.out / "evr_window_check.csv", index=False)
     
-    dropped_counts = final_df[~final_df["use_for_cnn"] & ~final_df["excluded"]].groupby(["label", "region_type"]).size()
-    kept_df = final_df[final_df["use_for_cnn"]].drop(columns=["classification", "region_type", "in_window", "use_for_cnn", "excluded"]).reset_index(drop=True)
     kept_df.to_csv(args.out / "regions_manifest.csv", index=False)
     
     np.savez_compressed(args.out / "regions_polygons.npz", **{k: poly_dict[k] for k in kept_df["key"]})
 
     # regions per set (or fold) and species, by season, plus how many blocks each set holds
-    set_col = "fold" if args.folds else "split"
     seasons = [s for s in dict.fromkeys(SEASONS.values()) if s in set(kept_df["season"])]
     counts = pd.crosstab([kept_df[set_col], kept_df["label"]], kept_df["season"]).reindex(columns=seasons, fill_value=0)
     counts["total"] = counts.sum(axis=1)
