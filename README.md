@@ -24,13 +24,6 @@ Classifying herring and salmon in DFO moored echosounder (AZFP) data from the Ma
    ```
    The `55158` folder should contain `DATA/` (raw `.01A` files by month) and `Echoview/Exports/Regions/` (`WeekN.EVR` files).
 
-   **One Drive set up** Copy `config.local.example.yaml` to `config.local.yaml` and put your own full paths in it. Only that file changes, and it is never committed:
-   ```yaml
-   raw_data:    "C:/Users/yourname/OneDrive - University of Victoria/Malaspina/DATA/RAW"
-   weeks:       "C:/Users/yourname/OneDrive - University of Victoria/Malaspina/DATA/RAW_WEEKLY"
-   regions_evr: "C:/Users/yourname/OneDrive - University of Victoria/Malaspina/DATA/Regions"
-   ```
-
 4. **Check the paths**
    ```bash
    python pipeline.py check

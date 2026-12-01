@@ -4,8 +4,3 @@
 
 # Example: use a different split from the shared one in config.yaml (any name listed under splits there)
 # split: week_season_701515
-
-# Example: data on OneDrive in separate folders
-raw_data:    "C:/Users/yourname/OneDrive - University of Victoria/Malaspina/DATA/RAW"
-weeks:       "C:/Users/yourname/OneDrive - University of Victoria/Malaspina/DATA/RAW_WEEKLY"
-regions_evr: "C:/Users/yourname/OneDrive - University of Victoria/Malaspina/DATA/Regions"

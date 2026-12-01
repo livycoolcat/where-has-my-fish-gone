@@ -4,7 +4,7 @@ One place for every path in the project.
 All paths are listed in config.yaml (in the repo folder), relative to the repo,
 so the scripts work the same on everyone's computer.
 
-If your data is laid out differently (e.g. on OneDrive), create config.local.yaml
+If your data is laid out differently, create config.local.yaml
 next to config.yaml with only the paths you need to change. It is not committed,
 and its values replace the ones in config.yaml. See config.local.example.yaml.
 
