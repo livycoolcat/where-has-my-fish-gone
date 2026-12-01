@@ -312,7 +312,7 @@ def main():
                            parse_dates=["start_time", "end_time"])
 
     weeks = range(1, 55) if args.all else args.weeks
-    listed, summaries, region_rows = [], [], []
+    listed, summaries, region_rows, done = [], [], [], []
     for week in weeks:
         sv_path = sv_dir / f"week{week}_Sv.zarr"
         if not sv_path.exists():
@@ -324,16 +324,19 @@ def main():
         listed += rows
         summaries.append(summary)
         region_rows += reg
+        done.append(week)
         print(f"Week {week}: {summary['pct_daytime_pixels_masked']}% of daytime pixels masked, "
               f"{summary['daytime_pings_no_surface_line']} daytime pings without a surface line -> {out_path.name}")
 
     # keep earlier weeks' rows when only some weeks were rerun
+    # old rows are dropped for every rerun week, not only weeks with new rows, so a week that now has
+    # no rows (ex. week 44 once Week44_r14 was excluded) loses its stale rows instead of crashing
     def save(rows, name, key):
         new = pd.DataFrame(rows)
         f = out_dir / name
         if f.exists() and not args.all:
             old = pd.read_csv(f)
-            new = pd.concat([old[~old.week.isin(new.week.unique())], new])
+            new = pd.concat([old[~old.week.isin(done)], new])
         new.sort_values(key).to_csv(f, index=False)
         print(f"Saved: {f}")
         return new

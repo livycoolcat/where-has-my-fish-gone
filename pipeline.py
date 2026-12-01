@@ -109,7 +109,7 @@ def sv(args):
 
 
 def clean(args):
-    # Data cleaning step 1: a bad-data mask for each week (DFO bad regions + end of deployment)
+    # bad data mask for each week: dfo bad regions, end of deployment, surface line, near transducer line, no surface line
     run_script("make_masks.py", *(["--all"] if args.all else ["--weeks", *args.weeks]))
 
 
