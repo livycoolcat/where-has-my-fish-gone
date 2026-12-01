@@ -22,12 +22,13 @@ https://echopype.readthedocs.io/en/latest/convert.html
 Mostly from the raw data processing and visualization sections.
 
 Purpose and KPIs:
-1. Calculate solar elevation using ping time and mooring coordinates.
-2. Calculate dB differencing between the two AZFP channels.
-3. Visualize calibrated backscatter and frequency differences.
-4. Seperates daytime hours.
+1. Calculate calibrated Sv for both AZFP channels, week by week.
+2. Add depth below the surface.
+3. Save one weekN_Sv.zarr per week.
+4. Visualize calibrated backscatter with DFO's regions drawn on.
 
-TODO: Masking for fishes, saving to netcdf files
+edit: solar elevation, daytime and the frequency difference are no longer done here
+(solar.py does daytime, the cnn notebook makes the difference channel), and masking is in make_masks.py
 """
 
 # --------------------------------------------------
@@ -88,8 +89,10 @@ CHANNEL_125 = "55158-125-2"
 # salinity and pressure are only used by Echopype to calculate sound speed and absorption.
 # We give it those directly from the .ECS values (see get_environmental_parameters),
 # so these values do not affect Sv. They are only here because Echopype requires them for AZFP data.
-SALINITY = 35  
-PRESSURE = 117 # roughly 
+# 35 is not the site salinity: dfo's .ECS sound speeds fit about 31 with the RBR temperature and pressure
+# so do not report 35, it is saved in every Sv file only because echopype asks for it
+SALINITY = 35
+PRESSURE = 117 # roughly, the RBR mean sea pressure is 117.2 to 117.4 dbar
 
 
 # --------------------------------------------------
@@ -101,8 +104,10 @@ PRESSURE = 117 # roughly
 # the month with the most days of data in this week decides the calibration
 
     # Ex. week 5 (Sat Mar 29 to Fri Apr 4) has 3 March days and 4 April days, so it uses April's values
-    # days are counted from the files that exist, so week 53 (Feb 28 to Mar 6, 2026) uses february:
-    # recording stopped on Mar 1, 2026, so there are no March days with data.
+    # days are counted from the files that exist, so week 53 (Feb 28 to Mar 6, 2026) uses march 2026
+    # the instrument kept writing files until 13 mar 2026 after the signal was lost on 1 mar, so week 53
+    # has 6 march days and 1 february day, and week 54 is all march
+    # no labelled regions are after week 52 and data after 1 mar 16:59 is masked, so this does not change any results
  
     # AZFP files are named YYMMDDHH.01A, so the first 6 characters are the date, Ex: 250329 = Mar 29, 2025
 def week_calibration_month(echo_files):
@@ -205,7 +210,8 @@ def calculate_backscatter(combined_ed, env_params):
         combined_ed,
         env_params=env_params,
 
-        # Echopype adds ASL's AZFP Sv offset by default (1.1 dB for our settings).
+        # echopype adds ASL's AZFP Sv offset by default, 0.8 dB at 67 kHz (500 us pulse) and 1.1 dB at 125 kHz (300 us pulse)
+        # in echopype 0.11.1 (convert/parse_azfp.py)
         # Echoview's CalibrationOffsetSv defaults to 0 and DFO's .ECS does not set it so we manually set ours to 0 to match
         cal_params={"Sv_offset": 0}
     )
