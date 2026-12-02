@@ -23,6 +23,7 @@ Classifying herring and salmon in DFO moored echosounder (AZFP) data from the Ma
    ln -s "/full/path/to/your/AZFP/55158" data/raw/55158
    ```
    The `55158` folder should contain `DATA/` (raw `.01A` files by month) and `Echoview/Exports/Regions/` (`WeekN.EVR` files).
+   You do not need DFO's Echoview cell exports (`WeekN_KrillSv.csv`): the one thing the pipeline takes from them, DFO's surface and near-transducer lines, is already in the repo as `data/region_labels/dfo_lines.csv`.
 
 4. **Check the paths**
    ```bash
@@ -44,9 +45,9 @@ Run everything from the repo folder with `pipeline.py`. Paths come from `config.
 | Labels | `python pipeline.py regions` | Region CSVs (times, depths, labels) and train/val/test splits, for every split in `config.yaml`, using the frozen tables in `data/splits/`. Add `--split week_species_602020` for just one |
 | 1 | `python pipeline.py sv --weeks 1 5` | Weekly Sv with calibration and depth, plus check plots, for the weeks you list |
 | 1 | `python pipeline.py sv --all --no-plots` | Sv for every week. Add `--redo` to remake weeks already saved |
-| 2 | `python pipeline.py clean --all` | A bad-data mask per week (`data/processed/Sv/weekN_mask.zarr`, same grid as the Sv). Each pixel stores the sum of its reasons: 1 DFO's bad-data regions (.EVR type 0), 2 after the end of deployment (`bad_data_after` in `config.yaml`), 4 above DFO's surface line (raised to the top of a labelled school during that school), 8 below DFO's near-transducer line (110 m), 16 a daytime ping with no DFO surface line within `dfo_line_max_gap_min`. Lists what was masked in `data/processed/bad_data/`. Use as `Sv.where(mask == 0)`. Rerun it after changing `exclude_regions` or the region labels, since the raised surface line depends on them |
+| 2 | `python pipeline.py clean --all` | A bad-data mask per week (`data/processed/Sv/weekN_mask.zarr`, same grid as the Sv). Each pixel stores the sum of its reasons: 1 DFO's bad-data regions (.EVR type 0), 2 after the end of deployment (`bad_data_after` in `config.yaml`), 4 above DFO's surface line (raised to the top of a labelled school during that school), 8 below DFO's near-transducer line (110 m), 16 a daytime ping with no DFO surface line within `dfo_line_max_gap_min`. DFO's two lines come from `data/region_labels/dfo_lines.csv`. Lists what was masked in `data/processed/bad_data/`. Use as `Sv.where(mask == 0)`. Rerun it after changing `exclude_regions` or the region labels, since the raised surface line depends on them |
 | 4 | `python pipeline.py crops` | CNN inputs: one 64 ping x 512 sample window (about 13 min x 57 m) of Sv around every labelled region, centred on the region, both channels, in raw dB with masked pixels as NaN. The surface mask is cut flat across each window, at the shallowest point of the line in it, so the notch raised around a labelled school does not show. Writes `data/processed/crops/crops.npz` (`crops`, `region_mask`, `keys`) and `crops_index.csv` (not committed). The dB range, floor and resizing are left for the model code |
-| 3 | `python pipeline.py solar` | Sunrise and sunset for every day in the instrument clock (`data/processed/daytime/sun_times.csv`), a check of `clock_utc_offset` against DFO's daytime cell exports, and a check that every labelled region is in daylight. Only daytime data are used for both models |
+| 3 | `python pipeline.py solar` | Sunrise and sunset for every day in the instrument clock (`data/processed/daytime/sun_times.csv`), a check of `clock_utc_offset` against DFO's daytime intervals in `data/region_labels/dfo_lines.csv` (it says so when two offsets fit equally well), and a check that every labelled region is in daylight. Only daytime data are used for both models |
 
 **Choosing a split:** every region in a block (a week or a day) goes to the same set, so regions close in time never end up on both sides. Names read as blocks, what is balanced, then the shares: `week_season_701515` is week blocks, each species balanced per season, 70% train / 15% val / 15% test. `602020` is 60% / 20% / 20%. These were called `split_7030`, `split_8020`, `split_day_7030` and so on before, so if your `config.local.yaml` has `split: split_7030`, change it to `split: week_species_701515`.
 
@@ -77,7 +78,7 @@ pipeline.py          one command for each step
 scripts/             the code for each step (paths.py reads config.yaml)
 data/raw/            DFO data (not committed)
 data/calibration/    calibration table and sources
-data/region_labels/  region counts and EVR time windows
+data/region_labels/  region counts, EVR time windows and dfo_lines.csv (DFO's surface and near-transducer lines)
 data/splits/         frozen split tables: which week, day or region is in which set or fold
 data/processed/      region CSVs per split (Sv outputs not committed)
 notes/               background and research notes

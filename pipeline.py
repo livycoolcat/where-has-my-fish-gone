@@ -42,7 +42,7 @@ def split_manifest(split):
 
 def check(args):
     # Show where each path points and whether it exists
-    paths = {name: path(name) for name in ["raw_data", "weeks", "regions_evr", "evr_windows", "calibration"]}
+    paths = {name: path(name) for name in ["raw_data", "weeks", "regions_evr", "evr_windows", "calibration", "dfo_lines"]}
     paths["split"] = split_manifest(None)
     missing = 0
     for name, p in paths.items():

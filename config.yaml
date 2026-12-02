@@ -5,11 +5,11 @@
 raw_data:     data/raw/55158/DATA                       # .01A files, one folder per month
 weeks:        data/raw/55158/Weeks                      # .01A files sorted into week1 ... week54
 regions_evr:  data/raw/55158/Echoview/Exports/Regions   # DFO's WeekN.EVR region files
-dfo_cell_exports: data/raw/55158/Sv_exports             # dfo's WeekN_KrillSv.csv cell exports (daytime, surface and near transducer lines)
 
 # In the repo
 evr_windows:  data/region_labels/evr_windows.csv        # start/end of each WeekN.EVR
 region_labels: data/region_labels                       # region counts per species
+dfo_lines:    data/region_labels/dfo_lines.csv          # dfo's surface and near transducer lines per 10 min interval (from dfo's cell exports)
 calibration:  data/calibration/azfp_calibration.csv     # EL, DS, TVR, VTX, BP, sound speed, absorption
 processed:    data/processed                            # region CSVs per split
 frozen_splits: data/splits                              # frozen block to set (or fold) table of every split, reused on every run

@@ -6,8 +6,8 @@ solar elevation and daytime at the mooring
 what it does
   writes data/processed/daytime/sun_times.csv with sunrise and sunset for every day of the deployment,
   in the instrument clock (clock_utc_offset in config.yaml)
-  checks clock_utc_offset against the daytime intervals in dfo's cell exports (WeekN_KrillSv.csv),
-  when those files are in dfo_cell_exports
+  checks clock_utc_offset against dfo's daytime intervals in dfo_lines.csv (a committed table taken
+  from dfo's cell exports), and says so when two offsets fit equally well
   checks that every labelled region is in daylight
 
 daytime means the sun is more than daytime_min_elevation degrees above the horizon (config.yaml)
@@ -15,6 +15,7 @@ daytime means the sun is more than daytime_min_elevation degrees above the horiz
 other scripts can import
   solar_elevation(times)   degrees above the horizon for instrument clock times
   is_daytime(times)        true where the sun is above daytime_min_elevation
+  read_dfo_lines()         dfo's surface and near transducer lines, one row per 10 min interval
 """
 
 import argparse
@@ -33,6 +34,17 @@ MIN_ELEVATION = setting("daytime_min_elevation")    # degrees
 
 # offsets compared in the clock check: local standard time, local daylight time, utc
 OFFSETS_TO_TEST = [-8, -7, 0]
+# offsets whose median gap is within this many minutes of the smallest count as tied
+# sunrise and sunset are found on a one minute grid, so a smaller difference means nothing
+TIE_MIN = 1.0
+
+
+def read_dfo_lines():
+    # dfo's surface and near transducer lines, one row per 10 min interval, from the committed table
+    table = path("dfo_lines")
+    if not table.exists():
+        raise FileNotFoundError(f"No DFO lines table at {table}, it comes with the repo so check that your clone is complete")
+    return pd.read_csv(table, parse_dates=["start", "end"])
 
 
 def to_utc(times, offset_hours=None):
@@ -69,19 +81,13 @@ def sun_times(first_day, last_day, offset_hours=None):
     return pd.DataFrame(days)
 
 
-def dfo_day_edges(export_dir):
-    # first and last ping of each day in dfo's krill cell exports, which only cover daytime
-    t = lambda d, h: pd.to_datetime(d.astype(str) + " " + h.str.strip().str[:8])
+def dfo_day_edges(lines):
+    # first and last time of each day in dfo's intervals (dfo_lines.csv), which only cover daytime
     edges = []
-    for week in range(1, 55):
-        f = os.path.join(export_dir, f"Week{week}_KrillSv.csv")
-        if not os.path.exists(f):
-            continue
-        cells = pd.read_csv(f, encoding="utf-8-sig", usecols=["Date_S", "Time_S", "Date_E", "Time_E"])
-        start, end = t(cells.Date_S, cells.Time_S), t(cells.Date_E, cells.Time_E)
-        days = pd.DataFrame({"start": start, "end": end, "date": start.dt.date})
+    for week, intervals in lines.groupby("week"):
+        days = intervals.assign(date=intervals["start"].dt.date)
         per_day = days.groupby("date").agg(first=("start", "min"), last=("end", "max")).reset_index()
-        # the first and last day of each file are cut by dfo's weekly window, not by the sun
+        # the first and last day of each week are cut by dfo's weekly window, not by the sun
         edges.append(per_day.iloc[1:-1].assign(week=week))
     return pd.concat(edges, ignore_index=True) if edges else pd.DataFrame()
 
@@ -131,18 +137,24 @@ def main():
     print(f"Saved: {out_dir / 'sun_times.csv'} ({len(sun)} days, day length "
           f"{sun.day_length_h.min()} to {sun.day_length_h.max()} h)")
 
-    # clock check against dfo's daytime cell exports
-    export_dir = path("dfo_cell_exports")
-    if export_dir.exists():
-        edges = dfo_day_edges(export_dir)
+    # clock check against dfo's daytime intervals, read from the committed table and not from dfo's exports
+    if path("dfo_lines").exists():
+        edges = dfo_day_edges(read_dfo_lines())
         result = check_clock_offset(edges)
-        best = result.loc[result["median_abs_gap_min"].idxmin(), "clock_utc_offset"]
         print(f"\nClock check against DFO's daytime intervals ({len(edges)} days):")
         print(result.to_string(index=False))
-        print(f"Best match: clock_utc_offset = {best} "
-              f"({'matches' if best == CLOCK_UTC_OFFSET else 'DIFFERS FROM'} config.yaml)")
+        # every offset as good as the best one, so a tie is reported and not settled by the order of the list
+        smallest = result["median_abs_gap_min"].min()
+        tied = result.loc[result["median_abs_gap_min"] - smallest <= TIE_MIN, "clock_utc_offset"].tolist()
+        if len(tied) > 1:
+            print(f"TIE: clock_utc_offset {' and '.join(str(o) for o in tied)} fit equally well "
+                  f"(median absolute gap {smallest} min, within {TIE_MIN} min of each other), "
+                  f"so this check cannot choose between them. config.yaml uses {CLOCK_UTC_OFFSET}.")
+        else:
+            print(f"Best match: clock_utc_offset = {tied[0]} "
+                  f"({'matches' if tied[0] == CLOCK_UTC_OFFSET else 'DIFFERS FROM'} config.yaml)")
     else:
-        print(f"\nNo DFO cell exports at {export_dir}, skipping the clock check")
+        print(f"\nNo DFO lines table at {path('dfo_lines')}, skipping the clock check")
 
     # labelled regions in daylight
     regions = check_regions(args.split)

@@ -11,8 +11,8 @@ reason codes (powers of 2, so a pixel can carry several reasons and its value is
       rectangles are masked as boxes and drawn polygons by their outline
       the region type decides, its classification (for example herring on a boat ping) is ignored
   2   end of deployment: everything from bad_data_after in config.yaml (signal lost on 1 mar 2026)
-  4   above dfo's surface exclusion line, from the cell exports (WeekN_KrillSv.csv, one line per 10 min
-      interval, interpolated between interval centres)
+  4   above dfo's surface exclusion line, from dfo_lines.csv (one line depth per 10 min interval, taken from
+      dfo's cell exports, interpolated between interval centres)
       during a labelled herring or salmon region the line is raised to the region's top, so the labelled
       school is never cut by the surface mask (dfo drew some near surface herring boxes above their own line)
   8   below dfo's near transducer exclusion line (110 m depth, about 6 m above the transducer)
@@ -24,8 +24,11 @@ outputs
                                                 0 is good, use it as Sv.where(mask == 0)
   data/processed/bad_data/bad_data_list.csv     one row per bad region or rule, with how many pings it hit
   data/processed/bad_data/mask_summary.csv      one row per week, % of pings and pixels masked per reason
-  data/processed/bad_data/dfo_lines.csv         dfo's surface and near transducer lines, one row per interval
   data/processed/bad_data/regions_masked.csv    % of each labelled region masked, per reason
+
+input
+  data/region_labels/dfo_lines.csv              dfo's surface and near transducer lines, one row per interval
+                                                (committed, taken from dfo's cell exports)
 
 dfo drew the regions and lines on one echogram, so they are applied to both channels (67 and 125 kHz)
 region and line depths are depth below the surface, compared with the Sv depth (INSTRUMENT_DEPTH minus
@@ -34,6 +37,7 @@ echo_range), the same comparison the check plots use
 
 import argparse
 import os
+import sys
 import warnings
 from pathlib import Path
 
@@ -44,7 +48,7 @@ from matplotlib.path import Path as Polygon
 
 from paths import path, setting
 from parse_cropped_regions import parse_evr_file, get_week_number
-from solar import is_daytime
+from solar import is_daytime, read_dfo_lines
 
 # zarr warns about consolidated metadata on every write, it does not affect the files
 warnings.filterwarnings("ignore", message=".*Consolidated metadata.*")
@@ -133,33 +137,6 @@ def mask_region(mask, reg, ping_s, depth, whole_ping):
 
 
 # dfo surface and near transducer lines (codes 4, 8 and 16)
-
-def load_dfo_lines(export_dir, cache, refresh=False):
-    # one row per 10 min interval from every WeekN_KrillSv.csv, cached in dfo_lines.csv
-    if cache.exists() and not refresh:
-        return pd.read_csv(cache, parse_dates=["start", "end"])
-    if not Path(export_dir).exists():
-        raise FileNotFoundError(f"No DFO cell exports at {export_dir} (dfo_cell_exports in config.yaml)")
-    t = lambda d, h: pd.to_datetime(d.astype(str) + " " + h.str.strip().str[:8])
-    weeks = []
-    for week in range(1, 55):
-        f = Path(export_dir) / f"Week{week}_KrillSv.csv"
-        if not f.exists():
-            continue
-        cells = pd.read_csv(f, encoding="utf-8-sig",
-                            usecols=["Interval", "Date_S", "Time_S", "Date_E", "Time_E",
-                                     "Exclude_above_line_depth_mean", "Exclude_below_line_depth_mean"])
-        cells["start"], cells["end"] = t(cells.Date_S, cells.Time_S), t(cells.Date_E, cells.Time_E)
-        weeks.append(cells.groupby("Interval").agg(
-            start=("start", "min"), end=("end", "max"),
-            surface_depth=("Exclude_above_line_depth_mean", "first"),
-            near_transducer_depth=("Exclude_below_line_depth_mean", "first"),
-        ).assign(week=week))
-    lines = pd.concat(weeks).sort_values("start").reset_index(drop=True)
-    lines.to_csv(cache, index=False)
-    print(f"Saved: {cache} ({len(lines)} intervals from {lines.week.nunique()} weeks)")
-    return lines
-
 
 def surface_per_ping(ping_s, lines):
     # dfo surface line depth for each ping, nan where no interval is within MAX_GAP_S
@@ -293,7 +270,6 @@ def main():
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--weeks", type=int, nargs="+")
     which.add_argument("--all", action="store_true")
-    parser.add_argument("--refresh-lines", action="store_true", help="reread dfo's cell exports instead of dfo_lines.csv")
     args = parser.parse_args()
 
     sv_dir, out_dir = path("sv_output"), path("bad_data")
@@ -305,7 +281,11 @@ def main():
           f"({regions.whole_ping.sum()} whole ping, {regions.rectangle.sum()} rectangles, "
           f"{(~regions.rectangle).sum()} polygons)")
     print(f"End of deployment: everything from {bad_after} is bad")
-    lines = load_dfo_lines(path("dfo_cell_exports"), out_dir / "dfo_lines.csv", args.refresh_lines)
+    # dfo's lines come from the committed table, not from dfo's cell exports
+    try:
+        lines = read_dfo_lines()
+    except FileNotFoundError as error:
+        sys.exit(f"Error: {error}. No masks were written.")
     print(f"DFO lines: {len(lines)} intervals, surface line {lines.surface_depth.min():.2f} to "
           f"{lines.surface_depth.max():.2f} m, near transducer line {lines.near_transducer_depth.median():.1f} m")
     labelled = pd.read_csv(path("processed") / setting("split") / "regions_manifest.csv",
