@@ -165,7 +165,7 @@ DFO analysts annotated the data in Echoview, producing weekly region files (`.ev
 > Instead of one shared split, the model was evaluated with blocked five-fold cross-validation. Whole weeks were held out together (299 regions in 33 weeks), and each species was balanced per season across folds.
 > Held-out test set: a separate test set of 53 regions was set aside and has not been scored.
 > Seeds: every setting was run with six random seeds
-> Weight decay (10⁻⁴) was used for regularisation (PI2)
+> Weight decay (10^-4) was used for regularisation (PI2)
 > Early stopping was replaced by a fixed seven epochs, the median best epoch across the baseline's folds.
 > Freezing the backbone and lowering its learning rate were also tested, and neither helped.
 > The hierarchical output was not built (PI3, PI5) because there are no adult or juvenile labels. The unclassified regions were not used, so the task stayed two-class.
@@ -182,13 +182,13 @@ DFO analysts annotated the data in Echoview, producing weekly region files (`.ev
 - PI1 (basic, done): Calculate solar elevation from each ping's timestamp and mooring coordinates
 > Solar elevation was calculated for every ping from its timestamp and the mooring coordinates, using the NREL Solar Position Algorithm in pvlib. Checking this showed that the instrument clock is fixed all year with no daylight saving, at UTC−7. That offset came from a comparison with tide times, because DFO's daytime windows couldn't tell UTC−8 from UTC−7.
 - PI2 (basic, done, approach changed): Separate day and night data
-> Daytime was defined as the sun above 0°. Instead of filtering out night data, we checked that all 352 labelled regions fall in daylight, so both models train and test on daytime data only. Night data stays in the Sv files but has no labels, so it is never used.
+> Daytime was defined as the sun above 0 deg. Instead of filtering out night data, we checked that all 352 labelled regions fall in daylight, so both models train and test on daytime data only. Night data stays in the Sv files but has no labels, so it is never used.
 - PI3 (expected, done): Compute the dB difference between the two frequencies
-> The dB difference (125 kHz minus 67 kHz) is computed for every crop and given to the CNN as its third input channel.
+> The dB difference (125 kHz - 67 kHz) is computed for every crop and given to the CNN as its third input channel.
 - PI4 (expected, not done): Apply multi-frequency mask to separate fish from background [1]
 > No multi-frequency fish mask was applied. Instead, a bad-data mask removes DFO's bad regions, the surface and near-transducer zones, and data after the end of deployment. The frequency difference is given to the CNN directly, so it can learn its own use of it.
 - PI5 (advanced, not done): Use the fish mask to remove background pixels inside each labelled region before the images are made
-> Background pixels inside the labelled regions were not removed. The closest step is the final CNN's box-only setting
+> Background pixels inside the labelled regions were not removed. The closest step is the final CNN's box only setting
 
 
 **ML: Random Forest**
