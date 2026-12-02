@@ -217,7 +217,7 @@ DFO analysts annotated the data in Echoview, producing weekly region files (`.ev
 > 8. box only
 > 9. a depth input
 > None beat the 67 kHz mean Sv threshold baseline (0.860)
-> Lowering the backbone learning rate to 10⁻⁵ was the only variation that probably made the model worse (−0.035)
+> Lowering the backbone learning rate to 10^-5 was the only variation that probably made the model worse (−0.035)
 
 > Removing the difference channel made no clear difference (PI2)
 
