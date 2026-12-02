@@ -103,31 +103,46 @@ DFO analysts annotated the data in Echoview, producing weekly region files (`.ev
 - PI2 (basic, done): Extract settings and calibration from every month's `.XML`/`.DPL` files and flag inconsistencies
 - PI3 (basic, done): Sort the `.01A` files into weekly folders matching the `.evr` weeks
 - PI4 (expected, done): Complete the Sv calibration table by cross-checking with the `.ECS` file
-- PI5 (expected, not started): Confirm that region times and depths align with the Sv echograms, including the clock time zone
+- PI5 (expected, done): Confirm that region times and depths align with the Sv echograms, including the clock time zone
 
-All 53 weekly Echoview region files were parsed into a single table of 1,054 regions, recording each region's time span, depth range, class and type (PI1). Each file was checked against its expected weekly time window, and all 53 were consistent. Instrument settings and calibration values were extracted from every month's `.XML` and `.DPL` files (PI2). They were constant over the deployment, apart from a disagreement in the number of averaged burst pings between the two file types. The raw files were sorted into weekly folders so that each week of Sv data matches its region file (PI3).
-
-The Sv calibration table is complete (PI4): the transducer coefficients matched DFO’s Echoview calibration files for all 12 months, and each month’s sound speed and absorption were taken directly from those files, so salinity does not need to be estimated. The cross-check also showed that the instrument sits at about 117 m rather than the 110 m in its header. The main open issue is that the instrument clock does not record its time zone, so region alignment with the Sv data (PI5) cannot yet be confirmed.
+> All 53 weekly Echoview region files were parsed into a single table of 1,054 regions, recording each region's time span, depth range, class and type (PI1). Each file was checked against its expected weekly time window, and all 53 were consistent. After keeping only analysis regions labelled herring or salmon, 352 regions remained (216 herring, 136 salmon). One herring region (Week44_r14) was excluded: it was drawn before the night was cut from the echogram, so Echoview stretched it across about 18 hours, and its real times cannot be recovered. Instrument settings and calibration values were extracted from every month's .XML and .DPL files (PI2). They were constant over the deployment. The only disagreement was the averaged burst pings setting between the two file types, which has no effect with one ping per burst. The raw files were sorted into weekly folders so that each week of Sv data matches its region file (PI3).
+> The Sv calibration table is complete (PI4). The transducer coefficients matched DFO's Echoview calibration files in all 12 months, and each month's sound speed and absorption were taken directly from those files, so salinity did not need to be estimated. Echopype's default Sv offset was set to 0 dB to match DFO's Echoview processing. The instrument depth was set to 116.5 m from the co-located RBR logger (monthly means 116.4 to 116.7 m), rather than the 110 m in the file header.
+> Region alignment is confirmed (PI5). With depth computed as 116.5 m minus range, DFO's regions line up with schools on the Sv echograms. The instrument clock has no time zone and no daylight saving: DFO's daytime windows shift by exactly one hour on the daylight saving dates. Those windows fit UTC−8 and UTC−7 equally well, so the offset was taken from a comparison of tide times in the surface echo with tide predictions at three nearby stations, which gave UTC−7. With this offset, all 352 labelled regions fall in daylight. The audit also found 24 herring regions drawn partly above DFO's own surface exclusion line. The surface mask was raised over these schools so they are not cut off.
 
 **Objective 2: Boundary removal**
-- PI1 (basic, in progress): Flag and remove bad pings, gaps and Echoview "bad data" regions
-- PI2 (basic, not started): Mask the surface and near-field using the `.evl` lines where they exist
-- PI3 (expected, not started): Detect the surface automatically for periods without `.evl` lines, first testing Echofilter [10] and then a detector based on the high-frequency Sv gradient [4]
-- PI4 (expected, not started): Validate automatic surface detection against the existing `.evl` lines
-- PI5 (advanced, not started): Mask the seafloor or obstructions if they appear in the echograms
+- PI1 (basic, done): Flag and remove bad pings, gaps and Echoview "bad data" regions
+- PI2 (basic, done): Mask the surface and near-field using the `.evl` lines where they exist
+- PI3 (expected, not needed): Detect the surface automatically for periods without `.evl` lines, first testing Echofilter [10] and then a detector based on the high-frequency Sv gradient [4]
+- PI4 (expected, not needed): Validate automatic surface detection against the existing `.evl` lines
+- PI5 (advanced, not needed): Mask the seafloor or obstructions if they appear in the echograms
 
-The 626 bad-data regions identified during the label audit (Objective 1) give the time and depth extents to be removed for PI1. The next step is to convert them into masks on the Sv grid, together with pings that contain missing or corrupted samples. Surface masking with the `.evl` lines (PI2) depends on the region alignment check (Objective 1, PI5), since the lines share the same time and depth references as the regions. Echofilter was trained on Simrad EK80 data rather than AZFP recordings, so it may need adjusting before it performs well on this dataset. The gradient-based detector is a fallback if it does not.
+> A bad-data mask was built for each week on the same grid as the Sv data (PI1). All 626 bad-data regions from DFO's region files were masked on both frequencies: 159 whole-ping regions, most under two minutes, which DFO attribute to boats passing over the mooring, 467 regions near the transducer between August 2025 and February 2026, whose cause is unknown.
+> All data after 16:59 on 1 March 2026 were also masked, because the signal was lost then. Empty raw files were skipped when reading, and missing pings became no data in the model inputs.
+> The surface and near field were masked with DFO's own exclusion lines (PI2). These came from DFO's Echoview cell exports, one line depth per 10 min interval, rather than .evl files, and were interpolated to each ping.
+> The surface line ranged from −0.94 to 13.99 m.
+> The near-transducer line was 110 m deep, 6.5 m from the transducer.
+> DFO drew 24 herring regions partly above their own surface line. There, the line was raised to the top of the school, by up to 1.5 m, so labelled schools were not cut. In the CNN inputs, the surface is cut flat across each image, so the raised line does not reveal where the label is.
+> Automatic surface detection was not needed (PI3, PI4). DFO's lines cover their whole daytime window, and every labelled region lies inside it. Daytime pings more than 60 minutes from any DFO line were masked instead, because their surface could not be removed. In practice, this affects the last hour before sunset in winter, and no labelled region. The seafloor never appears, because the instrument sits on the seafloor looking up, so the only obstruction like feature is the near-transducer bad data already masked under PI1 (PI5).
 
 **ML: CNN**
 
 **Objective 3: Build the CNN image dataset**
-- PI1 (basic, in progress): Extract the cleaned Sv inside each labelled region as a fixed-size image
-- PI2 (basic, not started): Stack Sv at 67 kHz, Sv at 125 kHz and their difference as input channels, using one fixed dB range for all images
-- PI3 (expected, not started): Sample "no fish" background images from empty water
-- PI4 (expected, not started): Add data augmentation (crop shifts, time flips and small level offsets) to compensate for the small number of labelled regions
-- PI5 (advanced, not started): Add context channels for depth below the surface and solar elevation, which improved accuracy in previous work [8]
+- PI1 (basic, done: Extract the cleaned Sv inside each labelled region as a fixed-size image
+- PI2 (basic, done): Stack Sv at 67 kHz, Sv at 125 kHz and their difference as input channels, using one fixed dB range for all images
+- PI3 (expected, not needed): Sample "no fish" background images from empty water
+- PI4 (expected, done, did not help): Add data augmentation (crop shifts, time flips and small level offsets) to compensate for the small number of labelled regions
+- PI5 (advanced, partly done, did not help): Add context channels for depth below the surface and solar elevation, which improved accuracy in previous work [8]
 
-The time, depth and polygon outline of each of the herring and salmon regions have been exported, together with their assignment to training, validation and test sets, so the regions can be cut out of the Sv data once it has been cleaned (Objectives 1 and 2). Images will be scaled with a single fixed dB range rather than per image, so that differences in backscatter strength between species are preserved [4]. With only 136 salmon regions, augmentation (PI4) is likely to matter more than in typical image tasks.
+> One fixed window of Sv was cut around each of the 352 labelled regions (PI1): 64 pings by 512 samples, about 13 minutes by 57 m, centred on the region, for both frequencies.
+> The window is the same size for every region, so school size and shape stay comparable, rather than each region being stretched to fill the image.
+> Masked pixels and missing pings become no data. The surface mask is cut flat across each window, so the raised surface line cannot show where the label is.
+> The CNN uses the central 32 pings by 256 samples.
+> In the final model, every pixel outside DFO's box is set to no data, so only the labelled school is seen.
+> Sv is clipped to one fixed range for all images, −75 to −20 dB, and the difference to +-20 dB, so differences in backscatter strength between species are preserved [4].
+> Each channel is scaled to 0 to 1, resized to 224 by 224 pixels and normalised for the ResNet18 (ImageNet pretrained).
+> Background images were not needed (PI3), because the task is herring against salmon, with no "no fish" class.
+> Augmentation, intensity jitter and test-time shifts were tested on the same cross-validation folds (PI4), and none improved the score.
+> A depth input was also tested and did not help (PI5). Solar elevation was not added: every labelled region is in daylight, so it would mostly encode the season.
 
 ### Amanda Tu
 
@@ -140,22 +155,41 @@ The time, depth and polygon outline of each of the herring and salmon regions ha
 - PI4 (expected): Measure how many labelled regions remain after each cleaning step
 
 **Objective 2: Train the CNN**
-- PI1 (basic): Fine-tune a pretrained CNN (ResNet-18) on the shared split
-- PI2 (basic): Apply regularization and early stopping to prevent overfitting
-- PI3 (expected): Use a hierarchical output: the model decides in stages (fish or not, then herring or salmon, then adult or juvenile salmon, if enough labels), so "Unclassified" regions still train the first decision
-- PI4 (expected): Report per-class precision, recall, F1 and confusion matrices on the same test set as the RF
-- PI5 (advanced): Use hierarchical output to stop at broader label when the model is unsure, and measure how accuracy changes when it's allowed to answer less specifically
+- PI1 (basic, done): Fine-tune a pretrained CNN (ResNet-18) on the shared split
+- PI2 (basic, done approach changed): Apply regularization and early stopping to prevent overfitting
+- PI3 (expected, not done): Use a hierarchical output: the model decides in stages (fish or not, then herring or salmon, then adult or juvenile salmon, if enough labels), so "Unclassified" regions still train the first decision
+- PI4 (expected, partly done): Report per-class precision, recall, F1 and confusion matrices on the same test set as the RF
+- PI5 (advanced, not done): Use hierarchical output to stop at broader label when the model is unsure, and measure how accuracy changes when it's allowed to answer less specifically
+
+> An ImageNet-pretrained ResNet18 was fine-tuned with all layers trained and a new two-class head, for herring against salmon (PI1). It used Adam with a learning rate of 10^-4 and batches of 32.
+> Instead of one shared split, the model was evaluated with blocked five-fold cross-validation. Whole weeks were held out together (299 regions in 33 weeks), and each species was balanced per season across folds.
+> Held-out test set: a separate test set of 53 regions was set aside and has not been scored.
+> Seeds: every setting was run with six random seeds
+> Weight decay (10⁻⁴) was used for regularisation (PI2)
+> Early stopping was replaced by a fixed seven epochs, the median best epoch across the baseline's folds.
+> Freezing the backbone and lowering its learning rate were also tested, and neither helped.
+> The hierarchical output was not built (PI3, PI5) because there are no adult or juvenile labels. The unclassified regions were not used, so the task stayed two-class.
+> Results so far, on the cross-validation folds (PI4). The final CNN, which sees only the pixels inside DFO's box, scored:
+> 1. a pooled macro F1 of 0.833 and an AUC of 0.916, as the mean of six seeds
+> 2. on average per seed, 160 of 184 herring (recall 0.87) and 92 of 115 salmon (recall 0.80) correct
+> This is below the 67 kHz mean Sv threshold baseline (0.860) :(
 
 ### Ali Stein-Gagnon
 
 **Preprocessing**
 
 **Objective 1: Day/ night separation and fish masking**
-- PI1 (basic): Calculate solar elevation from each ping's timestamp and mooring coordinates
-- PI2 (basic): Separate day and night data
-- PI3 (expected): Compute the dB difference between the two frequencies
-- PI4 (expected): Apply multi-frequency mask to separate fish from background [1]
-- PI5 (advanced): Use the fish mask to remove background pixels inside each labelled region before the images are made
+- PI1 (basic, done): Calculate solar elevation from each ping's timestamp and mooring coordinates
+> Solar elevation was calculated for every ping from its timestamp and the mooring coordinates, using the NREL Solar Position Algorithm in pvlib. Checking this showed that the instrument clock is fixed all year with no daylight saving, at UTC−7. That offset came from a comparison with tide times, because DFO's daytime windows couldn't tell UTC−8 from UTC−7.
+- PI2 (basic, done, approach changed): Separate day and night data
+> Daytime was defined as the sun above 0°. Instead of filtering out night data, we checked that all 352 labelled regions fall in daylight, so both models train and test on daytime data only. Night data stays in the Sv files but has no labels, so it is never used.
+- PI3 (expected, done): Compute the dB difference between the two frequencies
+> The dB difference (125 kHz minus 67 kHz) is computed for every crop and given to the CNN as its third input channel.
+- PI4 (expected, not done): Apply multi-frequency mask to separate fish from background [1]
+> No multi-frequency fish mask was applied. Instead, a bad-data mask removes DFO's bad regions, the surface and near-transducer zones, and data after the end of deployment. The frequency difference is given to the CNN directly, so it can learn its own use of it.
+- PI5 (advanced, not done): Use the fish mask to remove background pixels inside each labelled region before the images are made
+> Background pixels inside the labelled regions were not removed. The closest step is the final CNN's box-only setting
+
 
 **ML: Random Forest**
 
@@ -167,21 +201,45 @@ The time, depth and polygon outline of each of the herring and salmon regions ha
 - PI5 (advanced): Compare with Echoview's "analysis by region" school descriptor export if DFO has one
 
 **Objective 3: Explore CNN variants**
-- PI1 (basic): Backbone vs full fine-tuning
-- PI2 (basic): Compare using 67 kHz only vs both frequencies plus their difference
+- PI1 (basic, done): Backbone vs full fine-tuning
+- PI2 (basic, partly done): Compare using 67 kHz only vs both frequencies plus their difference
 - PI3 (expected): Plot CNN accuracy against the number of training regions for comparison with the RF
 - PI4 (advanced): Use Grad-CAM heatmaps to check that the CNN focuses on the school rather than the surface or background
+
+> Eleven variations were tested on the same week-blocked cross-validation folds, with the training settings fixed in advance:
+> 1. augmentation
+> 2. test-time shifts
+> 3. a frozen backbone
+> 4. a lower backbone learning rate
+> 5. no difference channel
+> 6. a lower dB floor
+> 7. dB jitter
+> 8. box only
+> 9. a depth input
+> None beat the 67 kHz mean Sv threshold baseline (0.860)
+> Lowering the backbone learning rate to 10⁻⁵ was the only variation that probably made the model worse (−0.035)
+> Removing the difference channel made no clear difference (PI2)
 
 ### Carson Underhay
 
 **Preprocessing**
 
 **Objective 1: Shared train/ validation/ test splits**
-- PI1 (basic): Split the data by deployment week so no week appears in more than one set
-- PI2 (basic): Save one split file used by both the RF and the CNN
-- PI3 (expected): Report the number of regions per species in each split
-- PI4 (expected): Flag species with too few regions for the CNN
-- PI5 (advanced): Set up grouped cross-validation by week for more reliable scores on small classes
+- PI1 (basic, done): Split the data by deployment week so no week appears in more than one set
+- PI2 (basic, done): Save one split file used by both the RF and the CNN
+- PI3 (expected, done): Report the number of regions per species in each split
+- PI4 (expected, done): Flag species with too few regions for the CNN
+- PI5 (advanced, done): Set up grouped cross-validation by week for more reliable scores on small classes
+
+> The 352 regions were split by whole weeks, with each species balanced per season (PI1). Splits are saved as frozen tables in `data/splits/` and reused by both models (PI2).
+
+| Set | Herring | Salmon |
+|---|---|---|
+| Train | 151 | 95 |
+| Validation | 33 | 20 |
+| Test | 32 | 21 |
+
+> Only herring and salmon have enough regions. Unclassified (70), krill (3) and hake (1) were left out, and salmon is the smaller class (PI4). The 53 test regions are held out. The other 299 (33 weeks) are used in week-grouped five-fold cross-validation with six seeds (PI5).
 
 **ML: Random Forest**
 
@@ -248,3 +306,5 @@ The time, depth and polygon outline of each of the herring and salmon regions ha
 [15] R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh, and D. Batra, "Grad-CAM: Visual explanations from deep networks via gradient-based localization," in *Proc. IEEE Int. Conf. Comput. Vis. (ICCV)*, 2017, pp. 618–626, doi: 10.1109/ICCV.2017.74.
 
 > Introduces Grad-CAM, which produces a heatmap showing which parts of an image a CNN relied on for its prediction. We use it to check that our CNN focuses on the fish school rather than the surface or background.
+
+[16] I. Reda and A. Andreas, "Solar position algorithm for solar radiation applications," *Sol. Energy*, vol. 76, no. 5, pp. 577–589, 2004, doi: 10.1016/j.solener.2003.12.003.
