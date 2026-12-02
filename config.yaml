@@ -64,9 +64,12 @@ daytime:      data/processed/daytime                    # sun_times.csv
 latitude:     49.5348                                   # mooring position
 longitude:    -124.0110
 # the instrument clock has no time zone; it is utc plus this many hours (checked by pipeline.py solar)
-# confirmed utc minus 8 all year with no daylight saving: dfo's daytime window is 1 h after sunrise to
-# 1 h before sunset in local time, and it shifts by 1 h in this clock exactly on 9 mar and 2 nov 2025
-clock_utc_offset: -8
+# fixed all year with no daylight saving: dfo's daytime window shifts by 1 h in this clock exactly on 9 mar
+# and 2 nov 2025, but it fits utc minus 8 and utc minus 7 equally well (python pipeline.py solar shows the tie)
+# utc minus 7 comes from tides: high and low water in the 67 kHz surface echo (weeks 16 and 41) match chs
+# predictions at point atkinson, halfmoon bay and pender harbour at 7.0 to 7.1 h (checked 1 dec 2026, not in the code)
+# with utc minus 7 dfo's summer window is 1 h after sunrise to 1 h before sunset, as their rule says
+clock_utc_offset: -7
 # daytime means the sun is more than this many degrees above the horizon
 daytime_min_elevation: 0
 

@@ -96,5 +96,5 @@ notes/               background and research notes
 
 ## Notes
 
-- **Time:** all times are the AZFP instrument clock (no time zone attached). Sv and DFO region times match. The clock is UTC-8 all year with no daylight saving (`clock_utc_offset` in `config.yaml`, checked by `python pipeline.py solar`).
+- **Time:** all times are the AZFP instrument clock (no time zone attached). Sv and DFO region times match. The clock is fixed all year with no daylight saving, at UTC-7 (`clock_utc_offset` in `config.yaml`). DFO's daytime windows show there is no daylight saving but fit UTC-8 and UTC-7 equally well (`python pipeline.py solar` reports the tie); UTC-7 comes from matching tide times in the surface echo to tide predictions at nearby stations.
 - **Depth:** DFO region depths are depth below the surface. Sv has `echo_range` (distance from the transducer) and `depth` (`INSTRUMENT_DEPTH`, about 116.5 m, minus `echo_range`).
