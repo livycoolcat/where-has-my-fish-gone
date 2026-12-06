@@ -1,0 +1,2 @@
+time,change,feature_set,sv,n_features,seeds,n_trees,pooled_macro_f1,f1_per_seed,interval_95,cnn_f1,threshold_f1,code_version
+2026-12-06 05:13,rf_setA_raw,A,raw,17,42 43 44 45 46 47,500,0.8888,0.8820 0.8896 0.8828 0.8896 0.8929 0.8959,0.840 to 0.928,0.8331,0.8596,2026-12-05a
