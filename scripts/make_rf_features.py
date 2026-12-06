@@ -28,7 +28,8 @@ from solar import solar_elevation
 PING_SECONDS = 12                    
 FOLD_SPLIT = "kfold5_week_season"    
 CHANNELS = {0: "67", 1: "125"}        
-SCHOOL_THRESHOLD_DB = -70             
+SCHOOL_THRESHOLD_DB = -70        # rousseau el al + asked biologist friend 
+BACKGROUND_MARGIN_DB = 10        # background + - db rule
 
 FEATURES_A = ["mean_sv_67", "mean_sv_125", "diff_125_67",
               "sd_sv_67", "sd_sv_125", "skew_sv_67", "skew_sv_125", "kurt_sv_67", "kurt_sv_125",
@@ -43,12 +44,27 @@ def linear_mean_db(values):
     return 10 * np.log10(np.mean(10 ** (values / 10)))
 
 
-def box_features(crop, box, bin_m, row0_depth):
+# A test: not used in final RF 
+def school_pixels(crop, box, rule):
+    # box pixels with a value in both channels
+    valid = box & np.isfinite(crop[0]) & np.isfinite(crop[1])
+    if rule == "fixed":
+        cutoff = SCHOOL_THRESHOLD_DB
+    else:
+        # 10 db above the median 67 sv of the water outside the box never below the -70 db
+        # only spring will raise the cutt off 
+        water = crop[0][~box]
+        cutoff = max(SCHOOL_THRESHOLD_DB, np.median(water[np.isfinite(water)]) + BACKGROUND_MARGIN_DB)
+    return valid & (crop[0] > cutoff), cutoff
+
+
+def box_features(crop, box, bin_m, row0_depth, rule="fixed"):
     # set A features and the background for one region
     # crop (2, rows, pings) in db with NaN, box (rows, pings) bool, row 0 is the shallowest depth
     f = {}
-    # school pixels: inside the box, a value in both channels, 67 kHz above the threshold
-    school = box & np.isfinite(crop[0]) & np.isfinite(crop[1]) & (crop[0] > SCHOOL_THRESHOLD_DB)
+    # school pixels: inside the box, a value in both channels, 67 kHz above the cutoff of the rule
+    school, cutoff = school_pixels(crop, box, rule)
+    f["school_cutoff_db"] = cutoff
     f["n_box"] = int(box.sum())
     f["n_school"] = int(school.sum())
     for ch, name in CHANNELS.items():
@@ -86,6 +102,8 @@ def box_features(crop, box, bin_m, row0_depth):
 def main():
     parser = argparse.ArgumentParser(description="Random forest features per region, as fixed in notes/rf_plan.md.")
     parser.add_argument("--denoised", action="store_true", help="read crops_denoised.npz instead of crops.npz")
+    parser.add_argument("--school", choices=["fixed", "background"], default="fixed",
+                        help="fixed: minus 70 dB (main), background: 10 dB above the water outside the box (exploratory)")
     args = parser.parse_args()
 
     name = "crops_denoised" if args.denoised else "crops"
@@ -106,7 +124,7 @@ def main():
     for i, key in enumerate(keys):
         info = index.loc[key]
         f = {"key": key}
-        f.update(box_features(crops[i], masks[i], info["bin_m"], info["row0_depth_m"]))
+        f.update(box_features(crops[i], masks[i], info["bin_m"], info["row0_depth_m"], args.school))
         rows.append(f)
     feats = pd.DataFrame(rows).set_index("key")
 
@@ -127,14 +145,17 @@ def main():
     feats["depth_below_surface_m"] = feats["mean_depth_m"] - matched["surface_depth"]
 
     out = manifest[["label", "week", "fold"]].join(index[["clipped"]]).join(feats)
-    out = out[["label", "week", "fold", "clipped", "n_box", "n_school"] + FEATURES_B].reset_index()
-    out_path = path("processed") / f"rf_features_{'denoised' if args.denoised else 'raw'}.csv"
+    extra = ["school_cutoff_db"] if args.school == "background" else []    # the fixed file stays as it was
+    out = out[["label", "week", "fold", "clipped", "n_box", "n_school"] + extra + FEATURES_B].reset_index()
+    suffix = "_background" if args.school == "background" else ""
+    out_path = path("processed") / f"rf_features_{'denoised' if args.denoised else 'raw'}{suffix}.csv"
     out.to_csv(out_path, index=False, float_format="%.4f")
 
     print(f"{len(out)} regions, {len(FEATURES_A)} set A features, {len(FEATURES_B)} set B features")
     print(f"cut off at the crop edge: {int(out['clipped'].sum())}")
     share = out["n_school"] / out["n_box"]
-    print(f"school pixels (67 kHz above {SCHOOL_THRESHOLD_DB} dB): median {share.median():.0%} of each box, "
+    rule = f"above {SCHOOL_THRESHOLD_DB} dB" if args.school == "fixed" else f"{BACKGROUND_MARGIN_DB} dB above the water"
+    print(f"school pixels (67 kHz {rule}): median {share.median():.0%} of each box, "
           f"under 10% in {int((share < 0.1).sum())} boxes")
     empty = out[out["n_school"] == 0]
     print(f"boxes with no school pixel: {len(empty)}" + (f" ({', '.join(empty['key'])})" if len(empty) else ""))

@@ -84,3 +84,22 @@ Not implemented yet. There is no denoise script, no denoised Sv and no crops_den
 - No region is removed from any split, so the folds and the test set stay the same
 
 
+## New test (exploratory): school threshold relative to the background
+
+Not run yet. This does not replace run 1, which stays the comparison with the CNN.
+
+We set a threshold of −70 dB so the Sv features only use the brighter pixels in each labelled region (the school) and not the faint water between the fish. The main problem is that the background water in spring is brighter than −70 dB and in autumn it is not. So in spring not all the water pixels are removed, and spring salmon are where most RF errors occur.
+
+In Rousseau et al. (2018) a denoising step only keeps signals at least 10 dB above the instrument noise. So tyring to use that idea and set the threshold to be 10 dB above the median Sv outside the labelled region. NOT TUNED
+
+cutoff is never lower than -70 so check if median sv is above and below. 
+
+My concern with this is that it's basically the same as picking a threshold based on season, which we said is not ok (accoding to biologist friend). It's still a cutoff that changes with the season, it's just worked out for each region instead of picked by hand. 
+
+Proble: faint spring schools (often salmon) could lose real fish pixels, and the features would depend partly on the season again, just in a different way. will keep -70 
+
+Results: 
+- basically did nothing, actually performed worse
+- the season still matters, the model does slightly worse in spring than later in the year
+
+So brighter water inside the boxes does not seem to be the main cause. It could be just noise, schools sitting inside the spring plankton layer (could look different), fewer salmon in spring, young salmon in spring make fainter school that look like herring.
