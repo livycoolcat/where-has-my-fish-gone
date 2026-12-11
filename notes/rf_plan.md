@@ -39,6 +39,17 @@ This is answers the question: can the RF tell herring from salmon by looking at 
 
 **Minimum Sv is left out** (Rousseau et al. 2022 used it): the Sv features only use pixels above −70 dB, so the faintest pixel sits just above −70 dB in almost every box and would tell the model nothing.
 
+**Analyze features:** Computes the collinearity and VIF for each rf feature following the approach of Rousseau et al. (2022). This doesnt change the RF plan just adds additional context.
+
+- Pearson correlation: Identify linear relationships between pairs of features.
+- Spearman correlation: Identify monotonic relationships, including those that are not linear.
+- VIF: Identify multicollinearity by measuring how well each feature can be explained by the other features.
+- Partial collinearity: Identify relationships involving combinations of features that may not be obvious from pairwise correlations.
+
+While RF can work with correlated features, highly correlated features may contain overlapping information. This can make RF feature importance harder to interpret because the model may distribute importance between similar predictors.
+
+VIF helps identify these relationships beyond looking at features in pairs. This analysis is for understanding feature importance rather than removing features, but can inform design changes as well.
+
 ### Set B (reported separately)
 
 This answers: does the RF do better if it also knows when the school was seen? It gets all the information from set A + the time of day, the day of year, the sun's height and how bright the water around the school is.
