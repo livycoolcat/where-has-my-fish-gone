@@ -94,6 +94,32 @@ notes/               background and research notes
 
 ---
 
+## Final results (test set, run once on 2026-12-12)
+
+All three models were trained on the 299 k-fold regions and tested once on the 53 held out regions (10 weeks, 32 herring, 21 salmon). Scores are macro F1, averaged over 6 seeds, with 95% intervals from a week bootstrap.
+
+| Model | Test macro F1 | 95% interval | k-fold macro F1 |
+|---|---|---|---|
+| Random forest (set A) | 0.878 | 0.792 to 0.989 | 0.889 |
+| CNN (box_only) | 0.795 | 0.721 to 0.866 | 0.833 |
+| 67 kHz mean Sv threshold | 0.731 | 0.554 to 0.817 | 0.860 |
+
+| Difference | Value | 95% interval |
+|---|---|---|
+| RF minus CNN | 0.083 | 0.033 to 0.144 |
+| RF minus threshold | 0.147 | 0.061 to 0.279 |
+| CNN minus threshold | 0.064 | -0.001 to 0.175 |
+
+The random forest scored highest, and its intervals against the CNN and the threshold both stay above 0. The CNN vs threshold interval includes 0, so the test does not separate those two.
+
+The threshold made 13 of its 14 errors in weeks 5 to 21, when the background is brighter. Weeks 5 and 12 hold 36 of the 53 test regions, which is why the intervals are wide.
+
+The test was run once and nothing was changed after seeing the scores.
+
+Notebooks: `notebooks/cnn_final_test.ipynb`, `notebooks/final_test.ipynb`
+
+---
+
 ## Notes
 
 - **Time:** all times are the AZFP instrument clock (no time zone attached). Sv and DFO region times match. The clock is fixed all year with no daylight saving, at UTC-7 (`clock_utc_offset` in `config.yaml`). DFO's daytime windows show there is no daylight saving but fit UTC-8 and UTC-7 equally well (`python pipeline.py solar` reports the tie); UTC-7 comes from matching tide times in the surface echo to tide predictions at nearby stations.

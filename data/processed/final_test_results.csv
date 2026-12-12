@@ -1,0 +1,7 @@
+model,macro_f1,interval_95,time,feature_set
+rf set A,0.8782,0.792 to 0.989,2026-12-12 21:53,A
+cnn box_only,0.795,0.721 to 0.866,2026-12-12 21:53,A
+threshold 67 kHz,0.7312,0.554 to 0.817,2026-12-12 21:53,A
+rf minus cnn,0.0832,0.033 to 0.144,2026-12-12 21:53,A
+rf minus threshold,0.1471,0.061 to 0.279,2026-12-12 21:53,A
+cnn minus threshold,0.0638,-0.001 to 0.175,2026-12-12 21:53,A
