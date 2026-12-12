@@ -83,7 +83,7 @@ This answers: does the RF do better if it also knows when the school was seen? I
 
 ## Denoising (run 3 and the noise removal section)
 
-Not implemented yet. There is no denoise script, no denoised Sv and no crops_denoised.npz, so run 3 cannot be run. The information listed below are just idea on how to approach. s
+Not implemented yet. There is no denoise script, no denoised Sv and no crops_denoised.npz, so run 3 cannot be run. The information listed below are just idea on how to approach. 
 
 - Method: De Robertis and Higginbottom 2007, `echopype.clean.remove_background_noise` (echopype 0.11.1)
 - Settings: `SNR_threshold = 10 dB` and `background_noise_max = −125 dB`, as Rousseau et al. 2018 (section 2.3.3) and Rousseau et al. 2022

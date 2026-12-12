@@ -48,6 +48,9 @@ def linear_mean_db(values):
 def school_pixels(crop, box, rule):
     # box pixels with a value in both channels
     valid = box & np.isfinite(crop[0]) & np.isfinite(crop[1])
+    if rule == "none":
+        # no cut, every box pixel counts, exploratory check of whether the -70 db cut matters
+        return valid, np.nan
     if rule == "fixed":
         cutoff = SCHOOL_THRESHOLD_DB
     else:
@@ -102,8 +105,9 @@ def box_features(crop, box, bin_m, row0_depth, rule="fixed"):
 def main():
     parser = argparse.ArgumentParser(description="Random forest features per region, as fixed in notes/rf_plan.md.")
     parser.add_argument("--denoised", action="store_true", help="read crops_denoised.npz instead of crops.npz")
-    parser.add_argument("--school", choices=["fixed", "background"], default="fixed",
-                        help="fixed: minus 70 dB (main), background: 10 dB above the water outside the box (exploratory)")
+    parser.add_argument("--school", choices=["fixed", "background", "none"], default="fixed",
+                        help="fixed: minus 70 dB (main), background: 10 dB above the water outside the box, "
+                             "none: every box pixel (both exploratory)")
     args = parser.parse_args()
 
     name = "crops_denoised" if args.denoised else "crops"
@@ -147,14 +151,15 @@ def main():
     out = manifest[["label", "week", "fold"]].join(index[["clipped"]]).join(feats)
     extra = ["school_cutoff_db"] if args.school == "background" else []    # the fixed file stays as it was
     out = out[["label", "week", "fold", "clipped", "n_box", "n_school"] + extra + FEATURES_B].reset_index()
-    suffix = "_background" if args.school == "background" else ""
+    suffix = {"fixed": "", "background": "_background", "none": "_nothreshold"}[args.school]
     out_path = path("processed") / f"rf_features_{'denoised' if args.denoised else 'raw'}{suffix}.csv"
     out.to_csv(out_path, index=False, float_format="%.4f")
 
     print(f"{len(out)} regions, {len(FEATURES_A)} set A features, {len(FEATURES_B)} set B features")
     print(f"cut off at the crop edge: {int(out['clipped'].sum())}")
     share = out["n_school"] / out["n_box"]
-    rule = f"above {SCHOOL_THRESHOLD_DB} dB" if args.school == "fixed" else f"{BACKGROUND_MARGIN_DB} dB above the water"
+    rule = {"fixed": f"above {SCHOOL_THRESHOLD_DB} dB", "background": f"{BACKGROUND_MARGIN_DB} dB above the water",
+            "none": "no cut"}[args.school]
     print(f"school pixels (67 kHz {rule}): median {share.median():.0%} of each box, "
           f"under 10% in {int((share < 0.1).sum())} boxes")
     empty = out[out["n_school"] == 0]
