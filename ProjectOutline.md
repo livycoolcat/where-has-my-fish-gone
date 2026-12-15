@@ -159,7 +159,7 @@ DFO analysts annotated the data in Echoview, producing weekly region files (`.ev
 - PI2 (basic, done approach changed): Apply regularization and early stopping to prevent overfitting
 - PI3 (expected, not done): Use a hierarchical output: the model decides in stages (fish or not, then herring or salmon, then adult or juvenile salmon, if enough labels), so "Unclassified" regions still train the first decision
 - PI4 (expected, partly done): Report per-class precision, recall, F1 and confusion matrices on the same test set as the RF
-- PI5 (advanced, not done): Use hierarchical output to stop at broader label when the model is unsure, and measure how accuracy changes when it's allowed to answer less specifically
+- PI5 (advanced, chose not to do): Use hierarchical output to stop at broader label when the model is unsure, and measure how accuracy changes when it's allowed to answer less specifically
 
 > An ImageNet-pretrained ResNet18 was fine-tuned with all layers trained and a new two-class head, for herring against salmon (PI1). It used Adam with a learning rate of 10^-4 and batches of 32.
 > Instead of one shared split, the model was evaluated with blocked five-fold cross-validation. Whole weeks were held out together (299 regions in 33 weeks), and each species was balanced per season across folds.
@@ -187,8 +187,9 @@ DFO analysts annotated the data in Echoview, producing weekly region files (`.ev
 > The dB difference (125 kHz - 67 kHz) is computed for every crop and given to the CNN as its third input channel.
 - PI4 (expected, not done): Apply multi-frequency mask to separate fish from background [1]
 > No multi-frequency fish mask was applied. Instead, a bad-data mask removes DFO's bad regions, the surface and near-transducer zones, and data after the end of deployment. The frequency difference is given to the CNN directly, so it can learn its own use of it.
-- PI5 (advanced, not done): Use the fish mask to remove background pixels inside each labelled region before the images are made
+- PI5 (advanced, not done, decided not to do): Use the fish mask to remove background pixels inside each labelled region before the images are made
 > Background pixels inside the labelled regions were not removed. The closest step is the final CNN's box only setting
+> Made an attempt to create a fish mask that removes krill, zooplankton, "brighter" water (which is part of the reason spring months where doing poorly). This went poorly because pixels that fall within the mask range often overlap with the fish region and it's not worth loosing parts of the fish region to mask the background. 
 
 
 **ML: Random Forest**
