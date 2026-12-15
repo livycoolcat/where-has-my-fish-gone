@@ -33,7 +33,7 @@ The data were provided by Fisheries and Oceans Canada (DFO) and were collected b
 
 ### Labelled Regions
 
-DFO analysts annotated the data in Echoview, producing weekly region files (`.evr`) and surface and bottom lines (`.evl`). These contain 427 labelled regions (Table 2). Hake and krill/zooplankton have too few examples to train on, so we use the 353 herring and salmon regions.
+DFO analysts annotated the data in Echoview, producing weekly region files (`.evr`) and surface and bottom lines (`.evl`). These contain 427 labelled regions (Table 2). Hake and krill/zooplankton have too few examples to train on, so we use the 352 herring and salmon regions (excluding week44_r14).
 
 **Table 2.** DFO-labelled analysis regions in the Malaspina Strait deployment, by class.
 
