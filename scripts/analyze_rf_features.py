@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 
 """
+
+Note that this is incomplete and AI was used to assist with code creation - needs reviewing and cleanup.
+
 Collinearity analysis for Random Forest features.
 
 Background:
@@ -40,7 +43,7 @@ Set B:
 Evaluates whether adding temporal and background features introduces
 additional collinearity.
 
-Outputs:
+Outputs for both sets A and B:
 - rf_feature_correlations.csv
 - rf_feature_partial_correlations.csv
 - rf_feature_vif.csv
@@ -49,6 +52,8 @@ Feature selection:
 The initial RF runs retain all planned features. A separate reduced-
 feature experiment will evaluate the effect of removing redundant
 predictors.
+
+Run this code using python /analyze_features.rf
 
 """
 
