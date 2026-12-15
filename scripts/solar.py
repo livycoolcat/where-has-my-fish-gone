@@ -1,20 +1,15 @@
 """
 solar elevation and daytime at the mooring
 
-    python pipeline.py solar
-
-what it does
-  writes data/processed/daytime/sun_times.csv with sunrise and sunset for every day of the deployment,
-  in the instrument clock (clock_utc_offset in config.yaml)
-  checks clock_utc_offset against dfo's daytime intervals in dfo_lines.csv (a committed table taken
-  from dfo's cell exports), and says so when two offsets fit equally well
-  checks that every labelled region is in daylight
+checks clock_utc_offset against dfo's daytime intervals in dfo_lines.csv (local cleaned DFO export)
+  
+returns data/processed/daytime/sun_times.csv
 
 daytime means the sun is more than daytime_min_elevation degrees above the horizon (config.yaml)
 
 other scripts can import
   solar_elevation(times)   degrees above the horizon for instrument clock times
-  is_daytime(times)        true where the sun is above daytime_min_elevation
+  is_daytime(times)        true when sun is above daytime_min_elevation
   read_dfo_lines()         dfo's surface and near transducer lines, one row per 10 min interval
 """
 
