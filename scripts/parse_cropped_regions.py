@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-# Parses cropped weekly Echoview .EVR files into CNN-ready label files.
-# Checks against the start/end table and flags anything out of bounds.
 
-# To call: python parse_cropped_regions.py <path_to_regions_folder> --split-frac <fraction>
-# <fraction> is the decimal share assigned to BOTH the validation and test sets each (e.g., 0.10 creates an 80/10/10 split).
+# 1. parse_evr_file: Reads DFO's region boxes from the .EVR files
+# 2. if the spit already exists (--resplit) = frozen_assignment: reuses same labels so nothing moves if not continue
+# 3. local_search: search that moves and swaps weeks
+# 4. create_splits: Makes train / val / test, like week_season_701515
+# 5: create_folds: Makes the 5 folds like kfold5_week_season
 
-# the split is frozen: the block (week, day or region) to set or fold table of each split is saved in the
-# frozen_splits folder of config.yaml (data/splits/<split name>.csv) and reused on every later run, so adding
-# or leaving out a region never moves the other regions between train, val, test or folds
-# a new split is only searched when there is no table yet, or with the resplit flag
+
 
 import argparse
 import sys
@@ -100,6 +98,9 @@ def get_week_number(filename, start_seconds):
     diff = start_seconds - WEEK1_START.timestamp()
     return int(diff // (7 * 86400)) + 1
 
+
+
+# Read DFO's region boxes from the .EVR files
 def parse_evr_file(filepath):
     lines = read_text_file(filepath)
     if not lines or not lines[0].startswith("EVRG"):
