@@ -1,7 +1,7 @@
 # Calibration data
 
 Instrument settings and calibration values for the Malaspina Strait AZFP deployment
-(serial 55158, 67 and 125 kHz, March 2025 – March 2026).
+(67 and 125 kHz, March 2025 – March 2026).
 
 ## Files
 
