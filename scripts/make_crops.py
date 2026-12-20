@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-# cuts one fixed size window of Sv around every labelled region, for the cnn
-# the window is the same size for every region (64 pings x 512 samples, about 13 min x 57 m),
+
+# One fixed window of Sv around every labelled region for the cnn
+# the window is the same size for every region (64 pings x 512 samples)
 # centred on the middle of the region's box, so school size and shape stay comparable between regions
 # saved in raw dB, nothing clipped, scaled or resized, so the dB range, floor and input size can be
-# chosen later (e.g. in a colab notebook) without cropping again
+# picked later in notebook
+
 # masked pixels (make_masks.py), missing pings and anything outside the data are NaN
 # the surface mask is cut flat across each window at its shallowest point, because make_masks.py raises
 # dfo's line around a labelled school and that notch would show the cnn where the label is
-#
-# to call: python pipeline.py crops   (or python scripts/make_crops.py)
-#
-# outputs in the crops folder of config.yaml:
+
+# python pipeline.py crops   
+
+
 #   crops.npz        crops (n, 2, 512, 64) float32 dB, channel 0 = 67 kHz, channel 1 = 125 kHz,
 #                    row 0 = shallowest depth, column 0 = earliest ping
 #                    region_mask (n, 512, 64) uint8, 1 inside DFO's region polygon
