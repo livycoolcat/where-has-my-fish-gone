@@ -65,7 +65,7 @@ def to_iso(seconds):
     return datetime.fromtimestamp(seconds, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")
 
 def read_text_file(filepath):
-    # Try a few encodings because echoview files can be weird
+    # try a few encodings because echoview files can be weird
     raw_bytes = filepath.read_bytes()
     for encoding in ["utf-8-sig", "cp1252", "latin-1"]:
         try:
